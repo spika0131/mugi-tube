@@ -227,9 +227,20 @@ export function baseFromSource(source: string): string {
   return m ? m[1].replace(/\/$/, '') : '';
 }
 function invThumb(v: any, baseUrl = ''): string {
+  // videoId が分かる場合は、インスタンスの videoThumbnails を使わず ytimg の
+  // mqdefault を使う（Piped 経路のフォールバックと画質を揃える）。
+  // 理由（実測 2026-11-22）: iv.catgirl.cloud はブラウザUAでサムネイルURLに
+  // アクセスすると本物の画像ではなく text/html のゴミページ（nosniff 付き）を
+  // 返し、UA なしだと image/webp を返す。そのためブラウザではホーム等の
+  // Invidious 由来サムネイルが全件壊れた。ytimg の URL は proxyThumb が
+  // /api/img プロキシ経由に変換するので、ブラウザが ytimg に直接触れない
+  // 設計（学校制約）は維持される。
+  if (v.videoId) {
+    return proxyThumb(`https://i.ytimg.com/vi/${v.videoId}/mqdefault.jpg`);
+  }
   const thumbs = v.videoThumbnails || [];
   const best = thumbs.find((t: any) => t.quality === 'medium') || thumbs[thumbs.length - 1] || thumbs[0];
-  const raw = best?.url || (v.videoId ? `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg` : '');
+  const raw = best?.url || '';
   // サムネイルも相対で返ることがある（視聴ページの関連動画サムネイル割れの原因）。
   // proxyThumb は絶対URL前提（ytimg 判定）なので、先に絶対化してから通す
   return proxyThumb(baseUrl ? absolutizeUrl(raw, baseUrl) : raw);
