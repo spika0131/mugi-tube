@@ -25,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <div className="min-w-[200px] flex-1"><SearchBar /></div>
               <nav className="flex gap-4 text-sm text-neutral-300">
                 <Link href="/" className="hover:text-wakame">ホーム</Link>
+                <Link href="/tools" className="hover:text-wakame">ツール</Link>
                 <Link href="/library" className="hover:text-wakame">ライブラリ</Link>
                 <Link href="/settings" className="hover:text-wakame">設定</Link>
               </nav>
