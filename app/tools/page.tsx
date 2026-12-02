@@ -5,7 +5,7 @@ const SECTIONS: { title: string; note: string; tools: { href: string; name: stri
     title: 'AI',
     note: 'Google Gemini とチャット。APIキー（無料発行可）を端末内に保存して使います。',
     tools: [
-      { href: '/tools/ai', name: 'むぎAI', desc: 'Gemini 2.5 Flash / Pro とストリーミングで会話できるチャット', icon: '✦' },
+      { href: '/tools/ai', name: 'むぎAI', desc: 'Gemini とストリーミングで会話できるチャット（モデル切替つき）', icon: '✦' },
     ],
   },
   {

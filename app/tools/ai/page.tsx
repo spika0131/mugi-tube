@@ -3,13 +3,18 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 
 type Msg = { role: 'user' | 'model'; text: string };
-const MODELS = [
-  { id: 'gemini-2.5-flash', label: '2.5 Flash', note: '高速・無料枠向き' },
-  { id: 'gemini-2.5-pro', label: '2.5 Pro', note: '高性能・じっくり' },
-  { id: 'gemini-2.0-flash', label: '2.0 Flash', note: '軽量・安定' },
+type ModelOpt = { id: string; label: string; note: string };
+// 2026-12時点：2.5系は新規キーで利用不可（2.5 Flashは3.5 Flash-Liteへ誘導される）、2.0系は終了済み。
+// 設定の「使えるモデルを取得」で自分のキーで使える一覧に更新できる。
+const FALLBACK_MODELS: ModelOpt[] = [
+  { id: 'gemini-3.5-flash-lite', label: '3.5 Flash-Lite', note: '高速・軽量。新規キーでも確実に使える' },
+  { id: 'gemini-3.8-flash', label: '3.8 Flash', note: '最新・高性能' },
+  { id: 'gemini-3.5-flash', label: '3.5 Flash', note: 'バランス型' },
 ];
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const KEY_LS = 'mugi-ai-gemini-key';
 const MODEL_LS = 'mugi-ai-model';
+const MODELS_LS = 'mugi-ai-models';
 const SYSTEM_LS = 'mugi-ai-system';
 const CHAT_LS = 'mugi-ai-chat';
 const SUGGESTIONS = ['短い物語を書いて', '献立を3つ考えて', '英語の勉強法を教えて', 'なぞなぞを出して'];
@@ -42,7 +47,9 @@ function renderRich(text: string) {
 export default function AiPage() {
   const [apiKey, setApiKey] = useState('');
   const [keyInput, setKeyInput] = useState('');
-  const [model, setModel] = useState(MODELS[0].id);
+  const [modelOptions, setModelOptions] = useState<ModelOpt[]>(FALLBACK_MODELS);
+  const [model, setModel] = useState(DEFAULT_MODEL);
+  const [modelMsg, setModelMsg] = useState('');
   const [system, setSystem] = useState('');
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
@@ -55,7 +62,12 @@ export default function AiPage() {
   useEffect(() => {
     try {
       setApiKey(localStorage.getItem(KEY_LS) || '');
-      setModel(localStorage.getItem(MODEL_LS) || MODELS[0].id);
+      let opts = FALLBACK_MODELS;
+      try { const saved = JSON.parse(localStorage.getItem(MODELS_LS) || 'null'); if (Array.isArray(saved) && saved.length) opts = saved; } catch {}
+      setModelOptions(opts);
+      const savedModel = localStorage.getItem(MODEL_LS) || '';
+      // 保存済みモデルが今の一覧に無ければ（廃止モデル等）デフォルトへ戻す
+      setModel(opts.some(o => o.id === savedModel) ? savedModel : (opts.some(o => o.id === DEFAULT_MODEL) ? DEFAULT_MODEL : opts[0].id));
       setSystem(localStorage.getItem(SYSTEM_LS) || '');
       setMsgs(JSON.parse(localStorage.getItem(CHAT_LS) || '[]'));
     } catch {}
@@ -65,6 +77,26 @@ export default function AiPage() {
 
   const saveKey = () => { const k = keyInput.trim(); if (!k) return; setApiKey(k); try { localStorage.setItem(KEY_LS, k); } catch {} setKeyInput(''); setError(''); };
   const clearKey = () => { setApiKey(''); try { localStorage.removeItem(KEY_LS); } catch {} };
+
+  const fetchModels = async () => {
+    if (!apiKey) return;
+    setModelMsg('取得中…');
+    try {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', { headers: { 'x-goog-api-key': apiKey } });
+      if (!res.ok) { let m = `HTTP ${res.status}`; try { const j = await res.json(); m = j?.error?.message || m; } catch {} throw new Error(m); }
+      const j = await res.json();
+      const EXCLUDE = ['image', 'embedding', 'veo', 'lyria', 'tts', 'aqa', 'robotics', 'computer-use', 'deep-research'];
+      const opts: ModelOpt[] = (j.models || [])
+        .filter((m: any) => (m.supportedGenerationMethods || []).includes('generateContent'))
+        .map((m: any) => ({ id: String(m.name || '').replace(/^models\//, ''), label: String(m.displayName || m.name || '').replace(/^Gemini\s*/, ''), note: '' }))
+        .filter((o: ModelOpt) => o.id.startsWith('gemini-') && !EXCLUDE.some(x => o.id.includes(x)));
+      if (!opts.length) throw new Error('会話に使えるモデルが見つかりませんでした');
+      setModelOptions(opts);
+      try { localStorage.setItem(MODELS_LS, JSON.stringify(opts)); } catch {}
+      if (!opts.some(o => o.id === model)) { setModel(opts[0].id); try { localStorage.setItem(MODEL_LS, opts[0].id); } catch {} }
+      setModelMsg(`${opts.length}件のモデルが使えます`);
+    } catch (e: any) { setModelMsg(`取得失敗：${e?.message || e}`); }
+  };
 
   const send = async (preset?: string) => {
     const text = (preset ?? input).trim();
@@ -133,11 +165,9 @@ export default function AiPage() {
           </div>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <div className="flex rounded-full bg-card p-1">
-            {MODELS.map(m => (
-              <button key={m.id} title={m.note} onClick={() => { setModel(m.id); try { localStorage.setItem(MODEL_LS, m.id); } catch {} }} className={`rounded-full px-3 py-1 text-xs ${model === m.id ? 'bg-neutral-100 font-bold text-black' : 'text-neutral-400 hover:text-white'}`}>{m.label}</button>
-            ))}
-          </div>
+          <select value={model} onChange={e => { setModel(e.target.value); try { localStorage.setItem(MODEL_LS, e.target.value); } catch {} }} className="max-w-[11rem] rounded-full bg-card px-3 py-1.5 text-xs text-neutral-200 ring-1 ring-neutral-800 outline-none" aria-label="モデル">
+            {modelOptions.map(m => <option key={m.id} value={m.id} className="bg-neutral-900">{m.label}</option>)}
+          </select>
           <button onClick={() => setShowSettings(s => !s)} className={`rounded-full px-3 py-1.5 text-xs ring-1 ${showSettings ? 'bg-neutral-700 ring-neutral-600' : 'bg-card ring-neutral-800 hover:bg-neutral-800'}`}>⚙ 設定</button>
           {msgs.length > 0 && <button onClick={() => persist([])} className="rounded-full bg-card px-3 py-1.5 text-xs ring-1 ring-neutral-800 hover:bg-neutral-800">新しいチャット</button>}
         </div>
@@ -160,6 +190,14 @@ export default function AiPage() {
               </div>
             )}
             <p className="mt-1.5 text-[11px] leading-relaxed text-neutral-500">キーは <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="underline hover:text-neutral-300">Google AI Studio</a> で無料で作れます。通信はこのブラウザからGoogleへ直接行きます。</p>
+          </div>
+          <div>
+            <label className="text-xs font-bold text-neutral-300">モデル一覧</label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <button onClick={fetchModels} disabled={!apiKey} className="rounded-full bg-neutral-800 px-4 py-2 text-xs font-bold hover:bg-neutral-700 disabled:opacity-40">このキーで使えるモデルを取得</button>
+              {modelMsg && <span className="text-xs text-neutral-400">{modelMsg}</span>}
+            </div>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-neutral-500">Google側のモデル入れ替えで「このモデルは使えません」と出たら、これを押すと今使える一覧に更新されます。現在：{modelOptions.find(m => m.id === model)?.label || model}</p>
           </div>
           <div>
             <label className="text-xs font-bold text-neutral-300">システムプロンプト（AIへの前提指示・任意）</label>
@@ -187,7 +225,7 @@ export default function AiPage() {
           <div className="grid h-full place-items-center">
             <div className="text-center">
               <p className={`text-3xl font-black tracking-tight ${gradText}`}>何を聞く？</p>
-              <p className="mt-2 text-sm text-neutral-500">{MODELS.find(m => m.id === model)?.label} が答えます</p>
+              <p className="mt-2 text-sm text-neutral-500">{modelOptions.find(m => m.id === model)?.label || model} が答えます</p>
               <div className="mt-5 flex flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map(s => <button key={s} onClick={() => send(s)} className="rounded-full bg-card px-4 py-2 text-sm text-neutral-300 ring-1 ring-neutral-800 transition hover:bg-neutral-800 hover:text-white">{s}</button>)}
               </div>
