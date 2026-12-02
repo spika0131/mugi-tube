@@ -19,6 +19,7 @@ const SECTIONS: { title: string; note: string; tools: { href: string; name: stri
     title: 'ゲーム',
     note: '通信不要。そのまま遊べる内蔵ゲーム。',
     tools: [
+      { href: '/tools/2048', name: '2048', desc: 'タイルを滑らせて数字を合体させる定番パズル', icon: '🔢' },
       { href: '/tools/snake', name: 'スネーク', desc: 'エサを食べて長くなる定番ゲーム。矢印キー／ボタン操作', icon: '🐍' },
       { href: '/tools/memory', name: '神経衰弱', desc: 'カードをめくってペアをそろえる記憶ゲーム', icon: '🃏' },
     ],
