@@ -9,7 +9,7 @@ export default function ProxyToolPage() {
       <div className="flex flex-wrap items-center gap-3">
         <Link href="/tools" className="text-sm text-neutral-400 hover:text-wakame">← ツール一覧</Link>
         <h1 className="text-xl font-black">GUSTブラウザ</h1>
-        <a href="/gust/index.html" target="_blank" rel="noreferrer" className="rounded-full bg-card px-3 py-1.5 text-xs text-neutral-300 hover:bg-neutral-700">別タブで大きく開く</a>
+        <a href="/api/gust" target="_blank" rel="noreferrer" className="rounded-full bg-card px-3 py-1.5 text-xs text-neutral-300 hover:bg-neutral-700">別タブで大きく開く</a>
       </div>
       <p className="mt-2 text-sm text-neutral-400">
         ブラウザの中で動くWebブラウザです。通信はWispサーバー経由で、選べる中継サーバーが複数内蔵されています（開けないときはGUST内の設定から接続先を切り替えてみてください）。
@@ -20,7 +20,7 @@ export default function ProxyToolPage() {
         </button>
       ) : (
         <div className="mt-4 overflow-hidden rounded-2xl border border-neutral-800 bg-black">
-          <iframe src="/gust/index.html" title="GUSTブラウザ" className="h-[78vh] w-full" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" />
+          <iframe src="/api/gust" title="GUSTブラウザ" className="h-[78vh] w-full" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" />
         </div>
       )}
       <p className="mt-3 text-xs leading-relaxed text-neutral-500">
